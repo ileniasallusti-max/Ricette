@@ -513,6 +513,18 @@ body,button,input,textarea,select{font-family:"Geist",system-ui,-apple-system,sa
 .trow .wd button{width:13px;height:13px;border-radius:50%;border:1.4px solid var(--line);background:none;padding:0}
 .trow .wd button.on{background:var(--ink);border-color:var(--ink)}
 .trow .wl{font-size:12px;color:var(--muted);margin-left:6px;white-space:nowrap}
+/* ---- barra piccola che compare e scompare ---- */
+.bar{left:50%!important;right:auto!important;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom,0px))!important;border:1px solid var(--line)!important;border-radius:99px;padding:5px 6px!important;background:color-mix(in srgb,var(--soft) 90%,transparent)!important;box-shadow:0 10px 28px -12px rgba(0,0,0,.3);transition:transform .28s ease,opacity .28s ease}
+.bar .in{display:flex!important;gap:2px;align-items:center;max-width:none!important}
+.bar .tab{font-size:0!important;width:46px;height:40px;place-items:center;padding:0!important;gap:0!important;border-radius:99px}
+.bar .tab svg{width:20px;height:20px}
+.bar .tab.on{background:var(--bg);color:var(--ink)}
+.bar .fab{width:40px!important;height:40px!important;margin:0 4px!important;box-shadow:none!important}
+.bar .fab svg{width:20px;height:20px}
+.bar.hide{transform:translate(-50%,150%);opacity:0;pointer-events:none}
+html.in-frame{padding-bottom:0!important}
+html.in-frame .bar{bottom:12px!important}
+.wrap{padding-bottom:90px!important}
 
 </style>
 </head>
@@ -1131,6 +1143,22 @@ setTimeout(autoKcal,1500);
     </div>
   </form>
 </div>
+<script>
+/* barra che si nasconde scorrendo in giù e torna scorrendo in su */
+(() => {
+  try { if (window.top !== window) document.documentElement.classList.add('in-frame'); } catch (e) { document.documentElement.classList.add('in-frame'); }
+  const bar = document.querySelector('.bar'); if (!bar) return;
+  let last = 0, tick = false;
+  const onScroll = el => {
+    const y = el === window ? window.scrollY : el.scrollTop;
+    if (y > last + 8 && y > 60) bar.classList.add('hide');
+    else if (y < last - 8 || y < 30) bar.classList.remove('hide');
+    last = y;
+  };
+  addEventListener('scroll', () => { if (tick) return; tick = true; requestAnimationFrame(() => { tick = false; onScroll(window); }); }, { passive: true });
+  document.addEventListener('scroll', e => { if (e.target !== document && e.target.classList && e.target.classList.contains('page')) onScroll(e.target); }, { passive: true, capture: true });
+})();
+</script>
 <script>
 /* ---------- Salvataggio online ---------- */
 (() => {
