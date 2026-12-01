@@ -468,9 +468,16 @@ input[type=text],input[type=number],textarea{background:var(--soft);border:1px s
 .hwt{flex-direction:column;align-items:flex-start!important;gap:1px}
 .hwt b{font-size:12px!important;white-space:nowrap}.hwt small{font-size:10.5px!important}
 .hdrop{padding:2px 0!important}.hdrop svg{width:15px;height:15px}
-.hgrid{display:flex!important;flex-wrap:wrap;gap:5px!important}
-.hitem{border-radius:99px!important;padding:5px 10px 5px 6px!important;font-size:12px!important;gap:5px!important;white-space:nowrap;line-height:1.2!important}
-.hck{width:15px!important;height:15px!important;border-width:1.5px!important}.hck svg{width:8px!important;height:8px!important}
+.hgrid{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px!important}
+.hitem{display:flex!important;flex-direction:column;align-items:center;gap:5px!important;border:0!important;background:none!important;padding:2px 0!important;text-align:center!important;min-width:0;color:var(--ink)!important}
+.hic{position:relative;width:40px;height:40px;border-radius:50%;background:var(--bg);border:1px solid var(--line);display:grid;place-items:center;font-size:19px;line-height:1;transition:background .15s}
+.hitem.on .hic{background:var(--ink);border-color:var(--ink)}
+.hitem .hck{position:absolute;right:-3px;bottom:-3px;width:17px!important;height:17px!important;border-radius:50%;border:2px solid var(--soft)!important;background:var(--line);display:grid;place-items:center;opacity:0;transition:opacity .15s}
+.hitem.on .hck{opacity:1;background:var(--good,#2f8f4e)!important}
+.hitem .hck svg{width:9px!important;height:9px!important;opacity:1!important;stroke:#fff!important}
+.hlb{font-size:10.5px;font-weight:600;line-height:1.2;color:var(--muted);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.hitem.on .hlb{color:var(--ink)}
+.hitem:last-child:nth-child(odd){grid-column:auto!important}
 </style>
 </head>
 <body>
@@ -836,7 +843,7 @@ function renderHabits(){
   const el=document.getElementById("habCard"); if(!el) return;
   el.innerHTML=`<section class="habc"><div class="hh"><div><small>${new Date().toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long"})}</small><b>Abitudini di oggi</b></div><span class="hcnt ${ok===tot?"all":""}">${ok}/${tot}</span></div>
    <div class="hwater"><span class="hwt"><b>💧 2 litri d'acqua</b><small>${(w*.25).toLocaleString("it-IT")} / 2 L</small></span><div class="hdrops">${Array.from({length:WGOAL},(_,i)=>`<button class="hdrop ${i<w?"on":""}" data-water="${i+1}" aria-label="${(i+1)*250} ml"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11Z"/></svg></button>`).join("")}</div></div>
-   <div class="hgrid">${S.habList.map(x=>`<button class="hitem ${h[x.id]?"on":""}" data-hab="${x.id}"><span class="hck">${TICK}</span><span>${x.e} ${esc(x.t)}</span></button>`).join("")}</div></section>`;
+   <div class="hgrid">${S.habList.map(x=>`<button class="hitem ${h[x.id]?"on":""}" data-hab="${x.id}"><span class="hic">${x.e}<span class="hck">${TICK}</span></span><span class="hlb">${esc(x.t)}</span></button>`).join("")}</div></section>`;
 }
 const ACTS=[{id:"pesi",n:"Pesi",e:"🏋️‍♀️"},{id:"corsa",n:"Corsa",e:"🏃‍♀️"},{id:"camminata",n:"Camminata",e:"🚶‍♀️"},{id:"pilates",n:"Pilates",e:"🧘‍♀️"},{id:"bici",n:"Bici",e:"🚴‍♀️"},{id:"nuoto",n:"Nuoto",e:"🏊‍♀️"},{id:"altro",n:"Altro",e:"✨"}];
 const actOf=p=>ACTS.find(a=>a.id===(p&&p.type))||null;
