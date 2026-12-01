@@ -414,6 +414,24 @@ input[type=text],input[type=number],textarea{background:var(--soft);border:1px s
 .folder:nth-child(2){animation-delay:.05s}.folder:nth-child(3){animation-delay:.1s}.folder:nth-child(4){animation-delay:.15s}.folder:nth-child(5){animation-delay:.2s}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
+
+.habc{background:var(--soft);border:1px solid var(--line);border-radius:22px;padding:14px;display:grid;gap:10px;margin:18px 0 0;box-shadow:var(--shadow)}
+.habc .hh{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.habc .hh small{display:block;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.habc .hh b{font-family:var(--display);font-size:19px;font-weight:600}
+.hcnt{font-weight:700;font-size:13px;background:var(--tint);color:var(--ink);border-radius:99px;padding:5px 11px}
+.hcnt.all{background:var(--good-bg);color:var(--good)}
+.hwater{background:var(--c-cen);border-radius:16px;padding:10px 12px;display:grid;gap:6px}
+.hwt{display:flex;justify-content:space-between;align-items:baseline}.hwt b{font-size:14.5px}.hwt small{font-size:12.5px;font-weight:700;color:var(--c-cen-i)}
+.hdrops{display:grid;grid-template-columns:repeat(8,1fr)}
+.hdrop{display:grid;place-items:center;padding:3px 0}
+.hdrop svg{fill:none;stroke:var(--c-cen-i);stroke-width:1.8;opacity:.55}.hdrop.on svg{fill:var(--c-cen-i);opacity:1}
+.hgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.hitem{display:flex;align-items:center;gap:8px;text-align:left;border:1px solid var(--line);border-radius:14px;padding:9px 10px;font-size:13.5px;font-weight:600;line-height:1.25;min-width:0}
+.hitem:last-child:nth-child(odd){grid-column:1/-1}
+.hck{width:20px;height:20px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;flex:none}.hck svg{opacity:0;width:11px;height:11px}
+.hitem.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}.hitem.on .hck{border-color:var(--bg);background:var(--bg)}.hitem.on .hck svg{opacity:1;stroke:var(--ink)}
+#actSeg{gap:6px}
 /* ---- neutro vivo ---- */
 :root{--c-col:#F4ECE1;--c-col-i:#B07A3E;--c-pra:#E9EFE4;--c-pra-i:#5E7F4E;--c-cen:#E7EAF2;--c-cen-i:#56648F;--c-sna:#F4E6E4;--c-sna-i:#A8605A}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--c-col:#2A2219;--c-col-i:#E0B27A;--c-pra:#1E261B;--c-pra-i:#A9C99A;--c-cen:#1D2130;--c-cen-i:#A8B4DE;--c-sna:#2C1F1E;--c-sna-i:#E3A49D}}
@@ -440,12 +458,10 @@ input[type=text],input[type=number],textarea{background:var(--soft);border:1px s
 
 
 <div class="wrap" id="home">
-  <header class="top hero2">
-    <div style="min-width:0"><div class="eyebrow2" id="hdrDate"></div><h1 class="ttl">Ricette <span>Sane</span></h1><p id="hdrGreet">Le mie ricette</p></div>
-  </header>
 
-  <div class="sec" style="margin-top:6px"><h3>Le tue cartelle</h3><span id="totCount"></span></div>
+  <span id="totCount" hidden></span>
   <div class="folders" id="folders"></div>
+  <div id="habCard"></div>
 
   <div class="sec" style="margin-top:30px"><h3>Allenamenti</h3><span id="wkCount"></span></div>
   <div class="wk-days" id="wkDays"></div>
@@ -506,6 +522,8 @@ const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catc
 let P=get(PKEY)||{list:[{id:"p1",name:"Io"}],cur:"p1"};
 let S=loadProfile(P.cur,true);
 S.wk=S.wk||{plan:{},log:{}};
+S.habList=S.habList||[{id:"carichi",t:"Aumentare i carichi",e:"🏋️‍♀️"},{id:"passi",t:"10.000 passi",e:"👟"},{id:"cola",t:"Colazione abbondante",e:"🥣"},{id:"pranzo",t:"Pranzo leggero",e:"🥗"},{id:"cena",t:"Cena: minestra o tè",e:"🍵"}];
+S.habLog=S.habLog||{};
 S.shop=S.shop||{done:{},extra:[],hide:{}};
 function loadProfile(id,first){
   const d=get("ricetteSane.data."+id); if(d&&d.recipes) return d;
@@ -553,7 +571,7 @@ function renderHome(){
   const p=me();
   {const d=new Date();const el=document.getElementById("hdrDate");if(el)el.textContent=d.toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long"});const g=document.getElementById("hdrGreet");if(g)g.textContent=greet()+(p&&p.name&&p.name!=="Io"?", "+p.name:"")+" · "+S.recipes.length+" ricette";}
   $("#totCount").textContent=S.recipes.length+" ricette";
-  renderWk();
+  renderWk(); renderHabits();
   $("#folders").innerHTML=CATS.map(c=>c.id).concat("sgarro").map(id=>{
     const n=S.recipes.filter(r=>inFolder(r,id)).length;
     return `<button class="folder f-${id}" data-folder="${id}"><span class="ic">${ICONS[id]}</span>
@@ -792,14 +810,26 @@ function sampleWk(){
     log[dk(d)]=[{id:"w"+ago,day,name:plan[day].name,time:"18:30",ex:plan[day].ex.map((e,i)=>({name:e.name,sets:e.sets,reps:e.reps,load:loads[i]??"",done:true}))}]});
   return {plan,log};
 }
+const WGOAL=8;
+function renderHabits(){
+  const k=dk(new Date()),h=S.habLog[k]||(S.habLog[k]={w:0}),w=h.w||0;
+  const ok=S.habList.filter(x=>h[x.id]).length+(w>=WGOAL?1:0),tot=S.habList.length+1;
+  const el=document.getElementById("habCard"); if(!el) return;
+  el.innerHTML=`<section class="habc"><div class="hh"><div><small>${new Date().toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long"})}</small><b>Abitudini di oggi</b></div><span class="hcnt ${ok===tot?"all":""}">${ok}/${tot}</span></div>
+   <div class="hwater"><span class="hwt"><b>💧 2 litri d'acqua</b><small>${(w*.25).toLocaleString("it-IT")} / 2 L</small></span><div class="hdrops">${Array.from({length:WGOAL},(_,i)=>`<button class="hdrop ${i<w?"on":""}" data-water="${i+1}" aria-label="${(i+1)*250} ml"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11Z"/></svg></button>`).join("")}</div></div>
+   <div class="hgrid">${S.habList.map(x=>`<button class="hitem ${h[x.id]?"on":""}" data-hab="${x.id}"><span class="hck">${TICK}</span><span>${x.e} ${esc(x.t)}</span></button>`).join("")}</div></section>`;
+}
+const ACTS=[{id:"pesi",n:"Pesi",e:"🏋️‍♀️"},{id:"corsa",n:"Corsa",e:"🏃‍♀️"},{id:"camminata",n:"Camminata",e:"🚶‍♀️"},{id:"pilates",n:"Pilates",e:"🧘‍♀️"},{id:"bici",n:"Bici",e:"🚴‍♀️"},{id:"nuoto",n:"Nuoto",e:"🏊‍♀️"},{id:"altro",n:"Altro",e:"✨"}];
+const actOf=p=>ACTS.find(a=>a.id===(p&&p.type))||null;
+const hasPlan=p=>p&&((p.type&&p.type!=="pesi")||(p.ex||[]).length);
 function renderWk(){
   const t=dow(), doneToday=(S.wk.log[dk(new Date())]||[]).length>0;
-  const active=DAYS.filter((_,i)=>(S.wk.plan[i]?.ex||[]).length).length;
+  const active=DAYS.filter((_,i)=>hasPlan(S.wk.plan[i])).length;
   $("#wkCount").textContent=active?`${active} giorni a settimana`:"";
-  $("#wkDays").innerHTML=DAYS.map((d,i)=>{const p=S.wk.plan[i]||{ex:[]};const n=p.ex.length;
+  $("#wkDays").innerHTML=DAYS.map((d,i)=>{const p=S.wk.plan[i]||{ex:[]};const a=actOf(p),cardio=a&&a.id!=="pesi";const n=cardio?1:p.ex.length;
     return `<button class="wk-day ${i===t?"today":""} ${n?"":"rest"}" data-day="${i}">
       <span class="wk-d">${d.slice(0,3)}</span>
-      <span class="wk-info"><b>${n?esc(p.name||"Allenamento"):"Riposo"}</b><small>${n?`${n} esercizi${i===t?" · oggi":""}`:(i===t?"Oggi · tocca per aggiungere":"Tocca per aggiungere esercizi")}</small></span>
+      <span class="wk-info"><b>${cardio?a.e+" "+esc(p.name||a.n):n?esc(p.name||"Allenamento"):"Riposo"}</b><small>${cardio?(p.note?esc(p.note):a.n)+(i===t?" · oggi":""):n?`${n} ${n===1?"esercizio":"esercizi"}${i===t?" · oggi":""}`:(i===t?"Oggi · tocca per aggiungere":"Tocca per scegliere l'allenamento")}</small></span>
       ${i===t&&n?`<span class="wk-tag ${doneToday?"ok":""}">${doneToday?"Fatto":"Oggi"}</span>`:"<span></span>"}${CHEV}</button>`}).join("");
 }
 function lastLoad(name){
@@ -826,28 +856,39 @@ function showDay(i){
   openPage(`<div class="hdr">${back("p1")}<h2>${DAYS[i]}</h2></div>
     <div class="f-head" style="background:var(--t1)"><span class="ic">${DUMB}</span><div>
       <input type="text" class="wk-title" id="wkName" value="${esc(p.name)}" placeholder="Nome (es. Gambe)">
-      <p>${DAYS[i]}${i===dow()?" · oggi":""} · <span id="exN">${p.ex.length}</span> esercizi</p></div></div>
-    <div class="exlist" id="exList">${p.ex.map(exRow).join("")||""}</div>
-    <button class="add-ex" id="addEx">+ Aggiungi esercizio</button>
+      <p>${DAYS[i]}${i===dow()?" · oggi":""} · <span id="daySub"><span id="exN">${p.ex.length}</span> esercizi</span></p></div></div>
+    <div class="f" style="margin-bottom:14px">Tipo di allenamento<div class="seg" id="actSeg"><button type="button" data-act="" class="${!p.type?"on":""}">Riposo</button>${ACTS.map(a=>`<button type="button" data-act="${a.id}" class="${p.type===a.id?"on":""}">${a.e} ${a.n}</button>`).join("")}</div></div>
+    <label class="f" id="noteWrap" ${p.type&&p.type!=="pesi"?"":"hidden"}>Dettagli <span class="hint">Facoltativo: km, minuti, ritmo…</span><input type="text" id="wkNote" value="${esc(p.note||"")}" placeholder="Es. 5 km in 30 minuti"></label>
+    <div id="exWrap" ${p.type&&p.type!=="pesi"?"hidden":""}><div class="exlist" id="exList">${p.ex.map(exRow).join("")||""}</div>
+    <button class="add-ex" id="addEx">+ Aggiungi esercizio</button></div>
     <div class="actions"><button class="btn primary wide" id="saveWk">Salva nell'archivio di oggi</button></div>
-    <p class="hint-s">Spunta gli esercizi che hai fatto e aggiorna i kg. Nell'archivio finiscono con la data di oggi.</p>`,"p1");
+    <p class="hint-s" id="wkHint"></p>`,"p1");
+  const subUp=()=>{const a=actOf(p),cardio=a&&a.id!=="pesi";
+    $("#daySub").innerHTML=cardio?`${a.e} ${a.n}`:!p.type&&!p.ex.length?"Riposo":`<span id="exN">${p.ex.length}</span> esercizi`;
+    $("#wkHint").textContent=cardio?"Quando l'hai fatto, salvalo: finisce nell'archivio con la data di oggi.":"Spunta gli esercizi che hai fatto e aggiorna i kg. Nell'archivio finiscono con la data di oggi."};
+  subUp();
   const find=el=>p.ex.find(x=>x.id===el.closest("[data-ex]")?.dataset.ex);
   const fit=t=>{t.style.height="auto";t.style.height=t.scrollHeight+"px"};
   document.querySelectorAll("#exList .ex-name").forEach(fit);
   $("#exList").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.classList.contains("ex-name")){e.preventDefault();e.target.blur()}});
   $("#wkName").addEventListener("input",e=>{p.name=e.target.value;save()});
+  $("#actSeg").addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(!b)return;p.type=b.dataset.act;
+    $("#actSeg").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));
+    const cardio=p.type&&p.type!=="pesi";$("#noteWrap").hidden=!cardio;$("#exWrap").hidden=!!cardio;subUp();save()});
+  $("#wkNote").addEventListener("input",e=>{p.note=e.target.value;save()});
   $("#exList").addEventListener("input",e=>{const ex=find(e.target),f=e.target.dataset.f;if(!ex||!f)return;if(f==="name")fit(e.target);
     const v=e.target.value; ex[f]=f==="sets"?(v===""?"":+v):f==="load"?(v===""?"":+v):v; save()});
   $("#exList").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const ex=find(b);if(!ex)return;
     if("exdone" in b.dataset){ex.done=!ex.done;b.closest(".ex").classList.toggle("done",ex.done);save()}
-    else if("exrm" in b.dataset){p.ex=p.ex.filter(x=>x!==ex);b.closest(".ex").remove();$("#exN").textContent=p.ex.length;save();toast("Esercizio eliminato")}});
+    else if("exrm" in b.dataset){p.ex=p.ex.filter(x=>x!==ex);b.closest(".ex").remove();subUp();save();toast("Esercizio eliminato")}});
   $("#addEx").addEventListener("click",()=>{const ex={id:"e"+Date.now(),name:"",sets:"",reps:"",load:""};p.ex.push(ex);
-    $("#exList").insertAdjacentHTML("beforeend",exRow(ex));$("#exN").textContent=p.ex.length;
+    $("#exList").insertAdjacentHTML("beforeend",exRow(ex));subUp();
     const all=$("#exList").querySelectorAll(".ex-name");all[all.length-1].focus();save()});
   $("#saveWk").addEventListener("click",()=>{
-    const ex=p.ex.filter(e=>e.name.trim()); if(!ex.length){toast("Aggiungi almeno un esercizio");return}
+    const a=actOf(p),cardio=a&&a.id!=="pesi";
+    const ex=cardio?[]:p.ex.filter(e=>e.name.trim()); if(!cardio&&!ex.length){toast("Aggiungi almeno un esercizio o scegli un tipo");return}
     const k=dk(new Date()), now=new Date();
-    const entry={id:"w"+Date.now(),day:i,name:p.name.trim()||DAYS[i],time:now.toTimeString().slice(0,5),
+    const entry={id:"w"+Date.now(),day:i,type:p.type||"",note:cardio?(p.note||""):"",name:(p.name||"").trim()||(cardio?a.e+" "+a.n:DAYS[i]),time:now.toTimeString().slice(0,5),
       ex:ex.map(e=>({name:e.name.trim(),sets:e.sets,reps:e.reps,load:e.load,done:!!e.done}))};
     S.wk.log[k]=(S.wk.log[k]||[]).filter(s=>s.day!==i).concat(entry);
     p.ex.forEach(e=>e.done=false); save(); toast("Allenamento salvato nell'archivio");
@@ -872,7 +913,7 @@ function showArchiveWk(){
     <div class="sec"><h3>Giorno per giorno</h3></div>
     <div class="list">${days.length?days.map(d=>S.wk.log[d].map(s=>`<div class="day"><div class="dh"><b>${fmtDate(d)}</b><span class="badge b-good">${esc(s.name)}</span></div>
       <table class="wtable"><tbody>${s.ex.map(e=>`<tr class="${e.done===false?"skip":""}"><td>${esc(e.name)}</td><td>${e.sets?e.sets+" × ":""}${esc(e.reps||"")}</td><td>${fmtKg(e.load)}</td></tr>`).join("")}</tbody></table>
-      <div class="dh" style="color:var(--muted);font-size:13px"><span>${s.ex.filter(e=>e.done!==false).length} / ${s.ex.length} esercizi fatti</span><span>ore ${s.time||""}</span></div></div>`).join("")).join("")
+      <div class="dh" style="color:var(--muted);font-size:13px"><span>${s.ex.length?`${s.ex.filter(e=>e.done!==false).length} / ${s.ex.length} esercizi fatti`:esc(s.note||"Fatto")}</span><span>ore ${s.time||""}</span></div></div>`).join("")).join("")
       :`<div class="empty">Ancora nessun allenamento salvato.<br>Apri un giorno dalla Home, spunta gli esercizi e tocca "Salva nell'archivio di oggi".</div>`}</div>`,"p1");
 }
 
@@ -976,6 +1017,8 @@ document.addEventListener("click",e=>{
   const d=t.dataset;
   if(d.folder)showFolder(d.folder);
   else if(d.day!==undefined)showDay(+d.day);
+  else if(d.water!==undefined){const h=S.habLog[dk(new Date())];const v=+d.water;h.w=(h.w===v)?v-1:v;save();renderHabits();if(h.w===WGOAL)toast("2 litri: obiettivo acqua raggiunto!")}
+  else if(d.hab){const h=S.habLog[dk(new Date())];h[d.hab]=!h[d.hab];save();renderHabits()}
   else if(d.arch){archTab=d.arch;showArchive()}
   else if(d.open)showRecipe(d.open);
   else if(d.edit)showEditor(d.edit);
