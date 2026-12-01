@@ -544,7 +544,7 @@ const SAMPLE=[
 /* ---------- storage con profili ---------- */
 const PKEY="ricetteSane.profiles";
 const get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
-const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
+const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));if(window.__rsDirty)window.__rsDirty(k);return true}catch(e){return false}};
 let P=get(PKEY)||{list:[{id:"p1",name:"Io"}],cur:"p1"};
 let S=loadProfile(P.cur,true);
 S.wk=S.wk||{plan:{},log:{}};
@@ -1074,6 +1074,146 @@ async function autoKcal(){
 save();
 renderHome();
 setTimeout(autoKcal,1500);
+</script>
+<div id="rsLock" hidden style="position:fixed;inset:0;z-index:90;background:rgba(20,20,24,.35);display:grid;place-items:center;padding:20px">
+  <form id="rsForm" style="width:100%;max-width:360px;background:var(--soft,#fff);color:var(--ink);border-radius:22px;padding:20px;display:grid;gap:10px;box-shadow:0 20px 50px -10px rgba(0,0,0,.35)">
+    <b id="rsTitle" style="font-size:18px"></b>
+    <p id="rsText" style="margin:0;font-size:14px;color:var(--muted);line-height:1.45"></p>
+    <input type="text" value="ricette" autocomplete="username" hidden>
+    <input id="rsCode" type="text" placeholder="Codice di recupero" autocomplete="off" autocapitalize="off" hidden style="border:1px solid var(--line);border-radius:12px;padding:12px;font:inherit;font-size:16px;background:var(--bg);color:var(--ink)">
+    <input id="rsPass" type="password" placeholder="Password" style="border:1px solid var(--line);border-radius:12px;padding:12px;font:inherit;font-size:16px;background:var(--bg);color:var(--ink)">
+    <input id="rsPass2" type="password" placeholder="Ripeti la password" autocomplete="new-password" hidden style="border:1px solid var(--line);border-radius:12px;padding:12px;font:inherit;font-size:16px;background:var(--bg);color:var(--ink)">
+    <button id="rsOk" type="submit" style="border:0;border-radius:12px;padding:13px;font:inherit;font-weight:700;font-size:15px;background:var(--ink);color:var(--bg)"></button>
+    <div style="display:flex;justify-content:space-between">
+      <button id="rsForgot" type="button" style="border:0;background:none;color:var(--muted);font:inherit;font-size:13px;padding:4px 0">Password dimenticata?</button>
+      <button id="rsLater" type="button" style="border:0;background:none;color:var(--muted);font:inherit;font-size:13px;padding:4px 0">Non ora</button>
+    </div>
+  </form>
+</div>
+<script>
+/* ---------- Salvataggio online ---------- */
+(() => {
+  const HUB = 'https://poetic-cactus-2ce338.netlify.app', TK = 'rsSync.token', SM = 'rsSync.mt', PFX = 'ricetteSane.';
+  const inFrame = (() => { try { return window.top !== window; } catch (e) { return true; } })();
+  const ls = { g: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, s: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
+  let token = ls.g(TK) || '', ready = false, dirty = false, pushT, busy = false, again = false;
+  const setToken = t => { token = t || ''; ls.s(TK, token || null); if (inFrame) try { parent.postMessage({ hubToken: token || null }, HUB); } catch (e) {} };
+  const askHub = () => !inFrame ? Promise.resolve('') : new Promise(res => {
+    const on = ev => { if (ev.origin !== HUB || !ev.data || !('hubToken' in ev.data)) return; removeEventListener('message', on); res(ev.data.hubToken || ''); };
+    addEventListener('message', on);
+    try { parent.postMessage({ needToken: true }, HUB); } catch (e) {}
+    setTimeout(() => { removeEventListener('message', on); res(''); }, 1500);
+  });
+  const api = async (path, opt = {}) => {
+    const r = await fetch('/api/' + path, Object.assign({}, opt, { headers: Object.assign({ 'content-type': 'application/json', 'x-token': token }, opt.headers || {}) }));
+    if (r.status === 401 && !/^(login|setup|reset)/.test(path)) { setToken(''); showLock(); throw new Error('auth'); }
+    return r;
+  };
+  const collect = () => { const o = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(PFX)) o[k] = localStorage.getItem(k); } } catch (e) {} return o; };
+  function reinit() {
+    P = get(PKEY) || { list: [{ id: "p1", name: "Io" }], cur: "p1" };
+    S = loadProfile(P.cur, true);
+    S.wk = S.wk || { plan: {}, log: {} };
+    S.habList = S.habList || [{id:"carichi",t:"Aumentare i carichi",e:"🏋️‍♀️"},{id:"passi",t:"10.000 passi",e:"👟"},{id:"cola",t:"Colazione abbondante",e:"🥣"},{id:"pranzo",t:"Pranzo leggero",e:"🥗"},{id:"cena",t:"Cena: minestra o tè",e:"🍵"}];
+    S.habLog = S.habLog || {};
+    S.shop = S.shop || { done: {}, extra: [], hide: {} };
+    if ($("#p1").hidden && $("#p2").hidden) renderHome();
+  }
+  function apply(st) {
+    ready = false;
+    try {
+      const del = [];
+      for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(PFX)) del.push(k); }
+      del.forEach(k => localStorage.removeItem(k));
+      Object.entries(st.keys).forEach(([k, v]) => { if (k.startsWith(PFX)) localStorage.setItem(k, v); });
+    } catch (e) {}
+    ls.s(SM, String(st.mt));
+    reinit();
+    ready = true;
+  }
+  async function pull() {
+    const r = await api('state');
+    if (!r.ok) throw new Error('http');
+    const st = await r.json();
+    const synced = +(ls.g(SM) || 0);
+    if (st.keys && synced === 0) {
+      // primo collegamento di questo telefono: tengo la versione con più cose, l'altra resta come copia
+      const loc = collect(), size = o => Object.values(o).reduce((n, v) => n + (v || '').length, 0);
+      if (size(loc) > size(st.keys) * 1.05) { dirty = true; ready = true; return push(); }
+      if (size(loc) > 200) ls.s('rsSync.localBackup', JSON.stringify(loc));
+    }
+    if (st.keys && st.mt > synced) { apply(st); dirty = false; }
+    else if (!st.keys || dirty || synced === 0) { dirty = true; }
+    ready = true;
+    if (dirty) push();
+  }
+  async function push() {
+    if (!token || !ready || !navigator.onLine) return;
+    if (busy) { again = true; return; }
+    busy = true; dirty = false;
+    const mt = Date.now(), keys = collect();
+    try {
+      const body = JSON.stringify({ mt, keys });
+      if (body.length > 5.5e6) toast("Troppe foto pesanti: alcune potrebbero non salvarsi online");
+      const r = await api('state', { method: 'PUT', body });
+      if (r.ok) ls.s(SM, String(mt));
+      else if (r.status === 409) { await pull(); toast("Aggiornato con le modifiche dell'altro telefono"); }
+      else dirty = true;
+    } catch (e) { dirty = true; }
+    busy = false;
+    if (again) { again = false; push(); }
+  }
+  window.__rsDirty = () => { if (!ready) return; dirty = true; clearTimeout(pushT); pushT = setTimeout(push, 700); };
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') { if (dirty) { clearTimeout(pushT); push(); } }
+    else if (token && !dirty && !busy) pull().catch(() => {});
+  });
+  addEventListener('online', () => { if (dirty) push(); });
+
+  // password
+  let mode = 'login', shown = false;
+  function setMode(m) {
+    mode = m;
+    $("#rsTitle").textContent = m === 'setup' ? 'Salva online le tue ricette' : m === 'reset' ? 'Nuova password' : 'Ricette Sane';
+    $("#rsText").textContent = m === 'setup' ? 'Scegli una password: ricette, abitudini e allenamenti restano salvati online e li ritrovi ovunque, anche dentro La mia giornata.'
+      : m === 'reset' ? 'Scrivi il codice di recupero che hai messo su Netlify e scegli una password nuova.' : 'Inserisci la password per vedere le tue ricette salvate.';
+    $("#rsPass").autocomplete = m === 'login' ? 'current-password' : 'new-password';
+    $("#rsPass").placeholder = m === 'reset' ? 'Nuova password' : 'Password';
+    $("#rsPass2").hidden = m === 'login'; $("#rsCode").hidden = m !== 'reset'; $("#rsForgot").hidden = m !== 'login';
+    $("#rsOk").textContent = m === 'setup' ? 'Attiva' : m === 'reset' ? 'Salva password' : 'Entra';
+    $("#rsPass").value = $("#rsPass2").value = $("#rsCode").value = '';
+  }
+  async function showLock() {
+    if (shown || !navigator.onLine) return;
+    let st; try { st = await (await fetch('/api/status')).json(); } catch (e) { return; }
+    shown = true; setMode(st.setup ? 'login' : 'setup'); $("#rsLock").hidden = false;
+  }
+  $("#rsForgot").onclick = () => setMode('reset');
+  $("#rsLater").onclick = () => { $("#rsLock").hidden = true; };
+  $("#rsForm").addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const pass = $("#rsPass").value;
+    if (pass.length < 4) return toast('Almeno 4 caratteri');
+    if (mode !== 'login' && pass !== $("#rsPass2").value) return toast('Le password non sono uguali');
+    try {
+      const r = await fetch('/api/' + mode, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pass, code: mode === 'reset' ? $("#rsCode").value.trim() : undefined }) });
+      if (r.status === 401) return toast(mode === 'reset' ? 'Codice di recupero sbagliato' : 'Password sbagliata');
+      if (r.status === 429) return toast("Troppi tentativi, riprova tra un quarto d'ora");
+      if (r.status === 501) return toast('Prima metti il codice su Netlify');
+      if (r.status === 409) { shown = false; $("#rsLock").hidden = true; return showLock(); }
+      if (!r.ok) return toast('Non riesco a collegarmi');
+      setToken((await r.json()).token);
+      $("#rsLock").hidden = true; shown = false;
+      await pull();
+      toast('Salvataggio online attivo');
+    } catch (e) { toast('Non riesco a collegarmi'); }
+  });
+  (async () => {
+    if (!token && inFrame) { const t = await askHub(); if (t) { token = t; ls.s(TK, t); } }
+    if (!token) { showLock(); return; }
+    try { await pull(); } catch (e) {}
+  })();
+})();
 </script>
 
 </body>
