@@ -15,7 +15,7 @@
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700;800&display=swap">
 <style>
 /* Layout: hero arancione con doodle di cibo + saluto per profilo; cartelle a forma di cartellina vera; ricette in griglia foto */
 :root{
@@ -489,6 +489,31 @@ input[type=text],input[type=number],textarea{background:var(--soft);border:1px s
 .wk-info b{font-size:14px!important;line-height:1.25!important}
 .wk-info small,.wk-info span{font-size:11.5px!important;line-height:1.3!important}
 .wk-day > svg{width:12px;height:12px}
+/* ---- stesso stile delle altre app ---- */
+:root{--display:"Geist",system-ui,-apple-system,sans-serif!important;--body:"Geist",system-ui,-apple-system,sans-serif!important}
+body,button,input,textarea,select{font-family:"Geist",system-ui,-apple-system,sans-serif}
+.f-colazione,.f-pranzo,.f-cena,.f-snack{background:var(--soft)!important;border:1px solid var(--line)!important}
+.f-colazione .ic,.f-pranzo .ic,.f-cena .ic,.f-snack .ic{background:var(--bg)!important;color:var(--ink)!important}
+.f-colazione .n,.f-pranzo .n,.f-cena .n,.f-snack .n{color:var(--muted)!important}
+.folder b{font-weight:600!important;letter-spacing:-.01em}
+.todo-c{background:var(--soft);border:1px solid var(--line);border-radius:16px;margin:12px 0 0;overflow:hidden}
+.todo-h{width:100%;display:flex;align-items:center;gap:10px;padding:13px 14px;border:0;background:none;font:inherit;font-size:15px;font-weight:600;color:var(--ink);text-align:left}
+.todo-h .cnt{margin-left:auto;font-size:13px;font-weight:600;color:var(--muted)}
+.todo-h .cnt.all{color:var(--good)}
+.todo-h svg{width:14px;height:14px;color:var(--muted);transition:transform .15s;flex:none}
+.todo-c.open .todo-h svg{transform:rotate(90deg)}
+.todo-b{display:none;padding:0 14px 8px}
+.todo-c.open .todo-b{display:block}
+.trow{width:100%;display:flex;align-items:center;gap:11px;padding:10px 0;border:0;border-top:1px solid var(--line);background:none;font:inherit;font-size:14.5px;color:var(--ink);text-align:left}
+.trow .ck{width:20px;height:20px;border-radius:50%;border:1.6px solid var(--line);display:grid;place-items:center;flex:none;background:var(--soft)}
+.trow .ck svg{width:11px;height:11px;opacity:0;stroke:var(--bg)}
+.trow.on .ck{background:var(--ink);border-color:var(--ink)}.trow.on .ck svg{opacity:1}
+.trow.on .tt{color:var(--muted);text-decoration:line-through}
+.trow .wd{margin-left:auto;display:flex;gap:3px}
+.trow .wd button{width:13px;height:13px;border-radius:50%;border:1.4px solid var(--line);background:none;padding:0}
+.trow .wd button.on{background:var(--ink);border-color:var(--ink)}
+.trow .wl{font-size:12px;color:var(--muted);margin-left:6px;white-space:nowrap}
+
 </style>
 </head>
 <body>
@@ -852,9 +877,14 @@ function renderHabits(){
   const k=dk(new Date()),h=S.habLog[k]||(S.habLog[k]={w:0}),w=h.w||0;
   const ok=S.habList.filter(x=>h[x.id]).length+(w>=WGOAL?1:0),tot=S.habList.length+1;
   const el=document.getElementById("habCard"); if(!el) return;
-  el.innerHTML=`<section class="habc"><div class="hh"><div><small>${new Date().toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long"})}</small><b>Abitudini di oggi</b></div><span class="hcnt ${ok===tot?"all":""}">${ok}/${tot}</span></div>
-   <div class="hwater"><span class="hwt"><b>💧 2 litri d'acqua</b><small>${(w*.25).toLocaleString("it-IT")} / 2 L</small></span><div class="hdrops">${Array.from({length:WGOAL},(_,i)=>`<button class="hdrop ${i<w?"on":""}" data-water="${i+1}" aria-label="${(i+1)*250} ml"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11Z"/></svg></button>`).join("")}</div></div>
-   <div class="hgrid">${S.habList.map(x=>`<button class="hitem ${h[x.id]?"on":""}" data-hab="${x.id}"><span class="hic">${x.e}<span class="hck">${TICK}</span></span><span class="hlb">${esc(x.t)}</span></button>`).join("")}</div></section>`;
+  let open=false;try{open=localStorage.getItem("rsTodoOpen")==="1"}catch(e){}
+  const CHEV='<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  el.innerHTML=`<section class="todo-c ${open?"open":""}"><button class="todo-h" id="todoTgl">Cosa devi fare?<span class="cnt ${ok===tot?"all":""}">${ok}/${tot}</span>${CHEV}</button>
+   <div class="todo-b">
+    <div class="trow ${w>=WGOAL?"on":""}"><span class="ck">${TICK}</span><span class="tt">2 litri d'acqua</span><span class="wl">${(w*.25).toLocaleString("it-IT")} L</span><span class="wd">${Array.from({length:WGOAL},(_,i)=>`<button class="${i<w?"on":""}" data-water="${i+1}" aria-label="${(i+1)*250} ml"></button>`).join("")}</span></div>
+    ${S.habList.map(x=>`<button class="trow ${h[x.id]?"on":""}" data-hab="${x.id}"><span class="ck">${TICK}</span><span class="tt">${esc(x.t)}</span></button>`).join("")}
+   </div></section>`;
+  document.getElementById("todoTgl").onclick=()=>{const c=el.querySelector(".todo-c");c.classList.toggle("open");try{localStorage.setItem("rsTodoOpen",c.classList.contains("open")?"1":"0")}catch(e){}};
 }
 const ACTS=[{id:"pesi",n:"Pesi",e:"🏋️‍♀️"},{id:"corsa",n:"Corsa",e:"🏃‍♀️"},{id:"camminata",n:"Camminata",e:"🚶‍♀️"},{id:"pilates",n:"Pilates",e:"🧘‍♀️"},{id:"bici",n:"Bici",e:"🚴‍♀️"},{id:"nuoto",n:"Nuoto",e:"🏊‍♀️"},{id:"altro",n:"Altro",e:"✨"}];
 const actOf=p=>ACTS.find(a=>a.id===(p&&p.type))||null;
